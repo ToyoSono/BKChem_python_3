@@ -1,7 +1,6 @@
 
 import math
-from singleton_store import Store
-from sets import Set
+from bkchem.singleton_store import Store
 import operator
 from functools import reduce
 
@@ -11,7 +10,7 @@ if not len( bs) == 2:
   Store.log( _("You have to have 2 bonds selected"), message_type="hint")
 else:
   b1, b2 = bs
-  center = Set( b1.vertices) & Set( b2.vertices)
+  center = set( b1.vertices) & set( b2.vertices)
   if center:
     a11 = center.pop()
     a12 = b1.atom1 == a11 and b1.atom2 or b1.atom1
@@ -27,7 +26,7 @@ else:
   dv1 = math.sqrt( reduce( operator.add, map( lambda x: x**2, v1)))
   dv2 = math.sqrt( reduce( operator.add, map( lambda x: x**2, v2)))
 
-  cos_a = dot / dv1 / dv2
+  cos_a = max( -1.0, min( 1.0, dot / dv1 / dv2))
 
   ret = math.acos( cos_a)
   print(cos_a)

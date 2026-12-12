@@ -4,6 +4,12 @@
 
 English version: [CHANGELOG.md](CHANGELOG.md)
 
+## フォーク リリース 15 — 2026-12-12
+
+### 修正（Fixed）
+
+- **同梱プラグイン4件が Python 3 で再び使えるようになりました**: 「Angle between bonds」「Find files containing fragment」（ファイル メニュー）「Textatom to group」「Mass scissors」は、メニューから選んだ瞬間に import エラーで落ちていました。1件は Python 2 の `from sets import Set` が残っており、残り3件はプラグイン実行環境では解決できない import パスを使っていました。import は他のプラグインと同じ `bkchem.*` 形式に統一しました。角度プラグインは組み込みの `set()` への置換と、ほぼ平行な結合で cos が 1.0 を超えないためのクランプも行っています。Windows で確認済み：角度プラグインはベンゼン環の隣り合う2本の結合で 119.97 度（描画自体の幾何）を表示し、Mass scissors はエチルベンゼンを C6H5 と C2H5 に分け、それぞれの精密質量を表示しました。Textatom to group は起動し、仕様どおりの条件（変換には結合がちょうど1本必要）で動作します。Find files containing fragment は実ファイルでの確認がまだです。（`plugins/angle_between_bonds.py`、`plugins/fragment_search.py`、`plugins/text_to_group.py`、`plugins/mass_scissors.py`）
+
 ## フォーク リリース 14 — 2026-11-22
 
 ### 追加（Added）

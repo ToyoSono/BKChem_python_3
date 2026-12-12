@@ -4,6 +4,12 @@ Changes made in **ToyoSono's fork** after forking [vijaymasand/BKChem_python_3](
 
 日本語版は [CHANGELOG_JP.md](CHANGELOG_JP.md) を見てください。
 
+## Fork release 15 — 2026-12-12
+
+### Fixed
+
+- **Four bundled plugins work again under Python 3**: "Angle between bonds", "Find files containing fragment" (File menu), "Textatom to group" and "Mass scissors" all failed to import when selected from the menu — one still used the Python 2 `from sets import Set`, and the other three used import paths that do not resolve in the plugin execution environment. Their imports now use the same `bkchem.*` form as the other plugins; the angle plugin also uses the built-in `set()` and clamps the cosine so that nearly parallel bonds cannot push it past 1.0. Verified on Windows: the angle plugin reported 119.97 degrees for two adjacent benzene ring bonds (the drawing's own geometry), and Mass scissors split ethylbenzene into C6H5 and C2H5 with their exact masses. Textatom to group starts and follows its documented conditions (conversion requires exactly one bond); Find files containing fragment has not been exercised on a real file set yet. (`plugins/angle_between_bonds.py`, `plugins/fragment_search.py`, `plugins/text_to_group.py`, `plugins/mass_scissors.py`)
+
 ## Fork release 14 — 2026-11-22
 
 ### Added
