@@ -352,7 +352,7 @@ class molecule( container, top_level, id_enabled, oasa.molecule, with_paper):
     df = package.getElementsByTagName('display-form')
     if df:
       df = df[0]
-      self.display_form = ''.join( [e.toxml() for e in df.childNodes]).encode('utf-8')
+      self.display_form = ''.join( [e.toxml() for e in df.childNodes])
 
     # fragments
     for fel in dom_extensions.simpleXPathSearch( package, "fragment"):
@@ -382,7 +382,10 @@ class molecule( container, top_level, id_enabled, oasa.molecule, with_paper):
     mol.setAttribute( 'name', self.name)
     mol.setAttribute( 'id', self.id)
     if self.display_form:
-      mol.appendChild( dom.parseString( '<display-form>%s</display-form>' % self.display_form).childNodes[0])
+      display_form = self.display_form
+      if isinstance( display_form, bytes):
+        display_form = display_form.decode( 'utf-8')
+      mol.appendChild( dom.parseString( '<display-form>%s</display-form>' % display_form).childNodes[0])
     if self.t_atom:
       if self.t_bond_second and self.t_bond_first:
         dom_extensions.elementUnder( mol, 'template', ( ('atom', str( self.t_atom.id)),

@@ -4,11 +4,27 @@
 
 English version: [CHANGELOG.md](CHANGELOG.md)
 
+## フォーク リリース 16 — 2026-12-14
+
+### 追加（Added）
+
+- **全プラットフォームのポータブル版ビルドを GitHub Actions で自動化しました**: リリースタグを push すると、Windows ポータブル版、OpenBabel/InChI 同梱の Windows 版、Linux 版、macOS 版の4点をビルドし、ドラフトリリースに添付します。同梱する OpenBabel（3.1.1）と InChI（1.07.5）は SHA-256 検証付きでダウンロードされ、ビルド中にスモークテストされるため、手作業での同梱は不要になりました。macOS 版は Apple Silicon（arm64）用です。（`.github/workflows/build-portable.yml`）
+- **単独で置いた式ラベルに結合を付けるとグループ化されるようになりました**: COOH のような断片式を単独で入力すると、後から炭素鎖を付けてもただのテキスト原子のままで、「構造式で表示」が有効になりませんでした。描画モードで結合を付けた時点（クリックでもドラッグで重ねても）で、ラベルが既知の基名または式として解釈できれば自動でグループ原子に変換され、構造式に展開できるようになりました。解釈できないラベルはテキストのままです。Windows で確認済み。（`bkchem/modes.py`）
+
+### 修正（Fixed）
+
+- **同梱 OpenBabel がクリーンな Windows 環境でも動くようになりました**: 同梱 `obabel` の呼び出し時に `BABEL_DATADIR` と合わせて `BABEL_LIBDIR` も設定するようになり、インストール済み OpenBabel が無くても形式プラグインが見つかります。この問題は新しい CI のスモークテストで、リリース前に発見されました。（`bkchem/oasa_bridge.py`）
+- **テキスト原子ラベルが読み込み時に `b'...'` 化しなくなりました**: CDML から読んだラベルが bytes のまま保持され、`b'tBu'` のように表示され、再保存でそのまま書き込まれ、開いて保存するたびに増殖していました。ファイルから読み込んだテキスト原子は「Textatom to group」でも照合できませんでした。既に破損して保存されたラベルは自動では戻りません。Windows で確認済み（Textatom to group の変換成功も含む）。（`bkchem/textatom.py`）
+- **原子モードで元素でない名前を入力しても落ちなくなりました**: 原子モードで空き場所をクリックし、COOH や X のような名前を入力すると `TypeError: cannot use a string pattern on a bytes-like object` で落ちていました。Windows で確認済み。（`bkchem/modes.py`）
+- **CDXML エクスポートで自由テキストが `b'...'` 化しなくなりました**: 日本語は `\xe6\x97` のようなエスケープ文字列になっていました。既に書き出された CDXML は書き出し直しが必要です。Windows で確認済み。（`bkchem/plugins/CDXML.py`）
+- **保存ダイアログをキャンセルしてもタブが閉じたり終了したりしなくなりました**: 「ファイルは変更されています」ダイアログで「保存」を選び、ファイルダイアログでキャンセルすると、描画を破棄してそのまま閉じていました。保存がキャンセルまたは失敗した場合は閉じる／終了する処理自体を中止するようになりました（他のアプリと同じ挙動です）。Windows で確認済み。（`bkchem/main.py`）
+- **分子の display-form が `b'...'` 化しなくなりました**: CDML から読んだ display-form が bytes のまま保持され、`<display-form>b'<b>EtOH</b>'</display-form>` のように書き戻され、開いて保存するたびに増殖していました。C-o C-d で設定する経路に残っていた同じ encode も除去しました。既に破損して保存されたファイルは自動では戻りません。Windows で確認済み。（`bkchem/molecule.py`、`bkchem/interactors.py`）
+
 ## フォーク リリース 15 — 2026-12-12
 
 ### 修正（Fixed）
 
-- **同梱プラグイン4件が Python 3 で再び使えるようになりました**: 「Angle between bonds」「Find files containing fragment」（ファイル メニュー）「Textatom to group」「Mass scissors」は、メニューから選んだ瞬間に import エラーで落ちていました。1件は Python 2 の `from sets import Set` が残っており、残り3件はプラグイン実行環境では解決できない import パスを使っていました。import は他のプラグインと同じ `bkchem.*` 形式に統一しました。角度プラグインは組み込みの `set()` への置換と、ほぼ平行な結合で cos が 1.0 を超えないためのクランプも行っています。Windows で確認済み：角度プラグインはベンゼン環の隣り合う2本の結合で 119.97 度（描画自体の幾何）を表示し、Mass scissors はエチルベンゼンを C6H5 と C2H5 に分け、それぞれの精密質量を表示しました。Textatom to group は起動し、仕様どおりの条件（変換には結合がちょうど1本必要）で動作します。Find files containing fragment は実ファイルでの確認がまだです。（`plugins/angle_between_bonds.py`、`plugins/fragment_search.py`、`plugins/text_to_group.py`、`plugins/mass_scissors.py`）
+- **同梱プラグイン4件が Python 3 で再び使えるようになりました**: 「Angle between bonds」「Find files containing fragment」（ファイル メニュー）「Textatom to group」「Mass scissors」は、メニューから選んだ瞬間に import エラーで落ちていました。1件は Python 2 の `from sets import Set` が残っており、残り3件はプラグイン実行環境では解決できない import パスを使っていました。import は他のプラグインと同じ `bkchem.*` 形式に統一しました。角度プラグインは組み込みの `set()` への置換と、ほぼ平行な結合で cos が 1.0 を超えないためのクランプも行っています。Windows で確認済み：角度プラグインはベンゼン環の隣り合う2本の結合で 119.97 度（描画自体の幾何）を表示し、Mass scissors はエチルベンゼンを C6H5 と C2H5 に分け、それぞれの精密質量を表示しました。Textatom to group は起動し、仕様どおりの条件（変換には結合がちょうど1本必要）で動作します。Find files containing fragment は用意したファイル一式で確認済みです（ベンゼンのクエリでトルエンとフェノールの2件だけが開いたまま残りました）。（`plugins/angle_between_bonds.py`、`plugins/fragment_search.py`、`plugins/text_to_group.py`、`plugins/mass_scissors.py`）
 
 ## フォーク リリース 14 — 2026-11-22
 

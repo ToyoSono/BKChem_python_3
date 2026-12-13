@@ -94,6 +94,28 @@ def _log_cannot_add_template():
   Store.log( _("Can not add template: the atom would exceed the maximum valency"), message_type="error")
 
 
+def _convert_textatom_to_group_if_possible( a):
+  """When a bond has just been attached to a textatom whose label
+  reads as a group (a known group name or a linear formula such as
+  COOH), turn it into a group atom, so that Expand groups and the
+  molecular formula work on it. A standalone label stays text; the
+  conversion happens only once it carries exactly one bond, the
+  only valency a group can have. Returns the atom to use from now
+  on (the original when no conversion happened)."""
+  if not isinstance( a, textatom) or a.occupied_valency != 1:
+    return a
+  m = a.molecule
+  gr = m.create_vertex( vertex_class=group)
+  if not gr.set_name( a.symbol, occupied_valency=1):
+    return a
+  a.copy_settings( gr)
+  m.replace_vertices( a, gr)
+  a.delete()
+  gr.draw()
+  Store.log( _("Text was transformed to group!"))
+  return gr
+
+
 class mode( object):
   """abstract parent for all modes. No to be used for inheritation because the more specialized
   edit mode has all the methods for editing - just override what you need to change"""
@@ -708,7 +730,7 @@ class edit_mode( basic_mode):
         name = Store.app.editPool.activate()
       if not name or dom_extensions.isOnlyTags( name):
         return
-      name = str(name).encode('utf-8')
+      name = str(name)
       self.set_given_name_to_selected( name, interpret=Store.app.editPool.interpret)
 
 
@@ -846,6 +868,8 @@ class draw_mode( edit_mode):
             a.delete()
             v.draw()
             Store.log( _("Groups could have valency of 1 only! It was transformed to text!"), message_type="warning")
+          elif isinstance( vrx, textatom):
+            vrx = _convert_textatom_to_group_if_possible( vrx)
 
           self.reposition_bonds_around_atom( vrx)
 
@@ -902,6 +926,10 @@ class draw_mode( edit_mode):
             v.focus()
             self.focused = v
             Store.log( _("Groups could have valency of 1 only! It was transformed to text!"), message_type="warning")
+          elif isinstance( self.focused, textatom):
+            # a label such as COOH that just got its first bond
+            # becomes a group atom if it reads as one
+            self.focused = _convert_textatom_to_group_if_possible( self.focused)
           # repositioning of double bonds
           self.reposition_bonds_around_bond( b)
           Store.app.paper.select( [a])
@@ -1376,7 +1404,7 @@ class text_mode( edit_mode):
       name = Store.app.editPool.activate()
       if not name:
         return
-      name = str(name).encode( 'utf-8')
+      name = str(name)
       # there is either something selected or a new thing is added
       # the unselecting code before does ensure that nothing is selected
       # when we click outside to create something new
@@ -2000,7 +2028,7 @@ class atom_mode( edit_mode):
       name = Store.app.editPool.activate()
       if not name:
         return
-      name = str(name).encode( 'utf-8')
+      name = str(name)
       if name and not dom_extensions.isOnlyTags( name):
         mol = Store.app.paper.new_molecule()
         a = mol.create_vertex_according_to_text( None, name, interpret=Store.app.editPool.interpret)

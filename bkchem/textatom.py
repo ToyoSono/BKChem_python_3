@@ -73,10 +73,13 @@ class textatom( drawable_chem_vertex):
     return self._symbol
 
   def _set_symbol( self, symbol):
-    try:
-      t = str(symbol)
-    except UnicodeDecodeError:
+    # in Python 3 the symbol must stay a str - storing it encoded as
+    # bytes (a Python 2 leftover) makes str() turn it into "b'...'"
+    # (same fix as in group.py)
+    if isinstance( symbol, bytes):
       t = symbol.decode( 'utf-8')
+    else:
+      t = str( symbol)
     self._symbol = t
     self.dirty = 1
 
@@ -143,7 +146,7 @@ class textatom( drawable_chem_vertex):
     self.y = y
     ft = package.getElementsByTagName('ftext')
     if ft:
-      self.set_name( reduce( operator.add, [e.nodeValue for e in ft[0].childNodes if isinstance( e, dom.Text)], '').encode('utf-8'))
+      self.set_name( reduce( operator.add, [e.nodeValue for e in ft[0].childNodes if isinstance( e, dom.Text)], ''))
     else:
       raise TypeError("not text atom")
     # font and fill color

@@ -802,7 +802,8 @@ class BKChem( Tk):
       self.update_idletasks()
       result = dialog.activate()
       if result == _('Save'):
-        self.save_CDML()
+        if not self.save_CDML():
+          return 0 # save was cancelled or failed - keep the paper open
       elif result == _('Cancel'):
         return 0 # we skip away
       elif result != _('Close'):
@@ -831,8 +832,9 @@ class BKChem( Tk):
     in order to ask for the name"""
     if not name:
       if self.paper.file_name['auto']:
-        new_name = self.save_as_CDML()
-        return
+        # truthy only when the file was actually saved; None when
+        # the user cancelled the file dialog
+        return self.save_as_CDML()
       else:
         a = os.path.join( self.paper.file_name['dir'], self.paper.file_name['name'])
         return self._save_according_to_extension( a, update_default_dir=update_default_dir)

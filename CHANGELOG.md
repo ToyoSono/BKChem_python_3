@@ -4,11 +4,27 @@ Changes made in **ToyoSono's fork** after forking [vijaymasand/BKChem_python_3](
 
 日本語版は [CHANGELOG_JP.md](CHANGELOG_JP.md) を見てください。
 
+## Fork release 16 — 2026-12-14
+
+### Added
+
+- **Portable builds for all platforms are automated by GitHub Actions**: pushing a release tag builds the Windows portable archive, the Windows archive with OpenBabel/InChI bundled, and the Linux and macOS archives, and attaches all four to a draft release. The bundled OpenBabel (3.1.1) and InChI (1.07.5) are downloaded with SHA-256 verification and smoke-tested during the build, so no manual bundling is needed any more. The macOS build is for Apple Silicon (arm64). (`.github/workflows/build-portable.yml`)
+- **A standalone formula label becomes a group when a bond is attached**: a fragment formula typed on its own, such as COOH, used to stay a plain text atom even after a carbon chain was attached, so "Expand groups" never became available for it. Now, when a bond is attached in draw mode (by click or by dragging onto it) and the label reads as a known group or a linear formula, it is converted to a group atom automatically, so it can be expanded to the structure. Labels that do not read as a group stay text. Verified on Windows. (`bkchem/modes.py`)
+
+### Fixed
+
+- **Bundled OpenBabel works on a clean Windows machine**: when calling the bundled `obabel`, `BABEL_LIBDIR` is now set alongside `BABEL_DATADIR`, so its format plugins are found without an installed OpenBabel to borrow from. This gap was caught by the new CI smoke test before any release shipped with it. (`bkchem/oasa_bridge.py`)
+- **Text-atom labels no longer turn into `b'...'` on load**: a label read from CDML was kept as bytes, so it displayed as e.g. `b'tBu'`, was written back that way on save, and multiplied on every open/save cycle; file-loaded text atoms also could not be matched by "Textatom to group". Already-corrupted labels in saved files are not repaired automatically. Verified on Windows, including a successful Textatom to group conversion. (`bkchem/textatom.py`)
+- **Entering a non-element name in atom mode no longer crashes**: clicking empty space in atom mode and typing a name such as COOH or X raised `TypeError: cannot use a string pattern on a bytes-like object`. Verified on Windows. (`bkchem/modes.py`)
+- **CDXML export no longer turns free text into `b'...'`**: Japanese text became `\xe6\x97`-style escapes. Already-exported CDXML files need to be exported again. Verified on Windows. (`bkchem/plugins/CDXML.py`)
+- **Cancelling the save dialog no longer closes the tab or exits**: choosing Save in the "file has been modified" dialog and then cancelling the file dialog used to discard the drawing and close anyway; closing/exiting is now aborted when saving is cancelled or fails, as in other applications. Verified on Windows. (`bkchem/main.py`)
+- **Molecule display-form no longer turns into `b'...'`**: a display-form read from CDML was kept as bytes and written back as e.g. `<display-form>b'<b>EtOH</b>'</display-form>`, multiplying on every open/save cycle; the same leftover encode in the C-o C-d setting path is removed too. Already-corrupted files are not repaired automatically. Verified on Windows. (`bkchem/molecule.py`, `bkchem/interactors.py`)
+
 ## Fork release 15 — 2026-12-12
 
 ### Fixed
 
-- **Four bundled plugins work again under Python 3**: "Angle between bonds", "Find files containing fragment" (File menu), "Textatom to group" and "Mass scissors" all failed to import when selected from the menu — one still used the Python 2 `from sets import Set`, and the other three used import paths that do not resolve in the plugin execution environment. Their imports now use the same `bkchem.*` form as the other plugins; the angle plugin also uses the built-in `set()` and clamps the cosine so that nearly parallel bonds cannot push it past 1.0. Verified on Windows: the angle plugin reported 119.97 degrees for two adjacent benzene ring bonds (the drawing's own geometry), and Mass scissors split ethylbenzene into C6H5 and C2H5 with their exact masses. Textatom to group starts and follows its documented conditions (conversion requires exactly one bond); Find files containing fragment has not been exercised on a real file set yet. (`plugins/angle_between_bonds.py`, `plugins/fragment_search.py`, `plugins/text_to_group.py`, `plugins/mass_scissors.py`)
+- **Four bundled plugins work again under Python 3**: "Angle between bonds", "Find files containing fragment" (File menu), "Textatom to group" and "Mass scissors" all failed to import when selected from the menu — one still used the Python 2 `from sets import Set`, and the other three used import paths that do not resolve in the plugin execution environment. Their imports now use the same `bkchem.*` form as the other plugins; the angle plugin also uses the built-in `set()` and clamps the cosine so that nearly parallel bonds cannot push it past 1.0. Verified on Windows: the angle plugin reported 119.97 degrees for two adjacent benzene ring bonds (the drawing's own geometry), and Mass scissors split ethylbenzene into C6H5 and C2H5 with their exact masses. Textatom to group starts and follows its documented conditions (conversion requires exactly one bond); Find files containing fragment was verified on a prepared file set (only the toluene and phenol files stayed open for a benzene query). (`plugins/angle_between_bonds.py`, `plugins/fragment_search.py`, `plugins/text_to_group.py`, `plugins/mass_scissors.py`)
 
 ## Fork release 14 — 2026-11-22
 

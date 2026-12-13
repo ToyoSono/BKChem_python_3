@@ -420,7 +420,7 @@ class CDXML_exporter( plugin.exporter):
       elem7.setAttribute("p","%f %f" % (text.x,text.y))
       elem7.setAttribute("BoundingBox","%d %d %d %d" % (text.bbox()[0],text.bbox()[1],text.bbox()[2],text.bbox()[3]) )
       
-      minidoc = dom.parseString( "<a>%s</a>" % text.xml_ftext.encode('utf-8'))
+      minidoc = dom.parseString( "<a>%s</a>" % text.xml_ftext)
       textik={"i":2,
               "b":1,
               "sub":32,
