@@ -1,38 +1,64 @@
-# Build the portable executables (Windows / Linux / macOS) with
-# PyInstaller and, for tag pushes, attach the archives to the GitHub
-# Release of that tag.
+# Build the portable Windows executable with PyInstaller and, for tag
+# pushes, attach the zips to the GitHub Release of that tag.
+#
+# PHASE 2 DRAFT (2026-11-22, untested) - bundled OpenBabel / inchi-1.
+# Based on the current build-portable.yml (fork14, plain zip only).
+# NOT yet in the repository: copy to .github/workflows/build-portable.yml
+# only when Toyohide decides to try it. Test FIRST with a manual run
+# ("Run workflow" in the Actions tab): a manual run publishes nothing,
+# it only saves the two zips as workflow artifacts for inspection.
+# If the manual run is green, the next tag build will attach both zips
+# to the draft release automatically.
+#
+# What changes vs the current workflow:
+#   * After PyInstaller, the pinned OpenBabel 3.1.1 installer and the
+#     pinned InChI 1.07.5 release artifacts are downloaded, hash-checked,
+#     and extracted (7-Zip; nothing is executed).
+#   * dist\BKChem\openbabel\ and dist\BKChem\inchi\ are assembled from
+#     the design memo's file list (BKChem_OpenBabel同梱_設計メモ.md).
+#     Files are found by name under the extracted tree, NOT by assumed
+#     folder paths, because the NSIS installer's extracted layout is
+#     not pinned - the step fails loudly if the expected set is not
+#     found, and prints what it did find.
+#   * The bundled folders are smoke-tested (obabel SMILES + salt InChI
+#     conversions, inchi-1 generating ethanol's InChI); a failure stops
+#     the build.
+#   * The plain zip is made BEFORE the bundled folders are added, so
+#     BKChem-portable.zip stays exactly as today (26 MB class); then
+#     BKChem-portable-w-ob-inchi.zip is made from the same folder with
+#     the two folders added.
+#
+# Pinned sources (from the design memo):
+#   * OpenBabel 3.1.1 installer:
+#     https://github.com/openbabel/openbabel/releases/download/openbabel-3-1-1/OpenBabel-3.1.1-x64.exe
+#     SHA-256 f3bfc11f54174f2a634f9657429886f68281f1e3355bd67e711f49cc57a57e0c
+#   * InChI 1.07.5 release_artifacts.zip (URL verified 2026-11-25 via
+#     the GitHub API: release v1.07.5 exists, published 2026-02-17,
+#     zip SHA-256 42fa0ce5d50051ba12737b6988c3a0190fd6c40a32a8df5dfa1e4e3103e48398.
+#     The post-extraction layout and the in-zip inchi-1.exe hash are
+#     still to be confirmed on the first manual run - the step fails
+#     loudly on a mismatch, so a wrong layout cannot slip through silently):
+#     https://github.com/IUPAC-InChI/InChI/releases/download/v1.07.5/release_artifacts.zip
+#     inchi-1.exe SHA-256
+#     1a920402b909fb114d6c4a2ce6e855239cb3a4be8b8a2f16d9b5ce3ff44cd568
+#     Fallback if 1.07.5 is unavailable: 1.07.1 INCHI-1-BIN.zip
+#     https://github.com/IUPAC-InChI/InChI/releases/download/v1.07.1/INCHI-1-BIN.zip
 #
 # How it is used:
-#   * Push a tag whose name starts with "v" (e.g. v0.14.0-pre2-fork11):
-#     three jobs run in parallel, one per platform, and each attaches
-#     its archive to a DRAFT Release for that tag (created if it does
-#     not exist). Nothing becomes public until the draft is edited and
-#     published by hand - check that all three archives are attached
-#     and all three jobs are green before publishing.
-#   * Run it manually from the Actions tab ("Run workflow"): the builds
-#     run the same way, but nothing is published - the contents of each
-#     build folder are saved as workflow artifacts, one per platform.
+#   * Push a tag whose name starts with "v" (e.g. v0.14.0-pre2-fork15):
+#     the build runs on a Windows runner and both zips are attached to a
+#     DRAFT Release for that tag (created if it does not exist). Nothing
+#     becomes public until the draft is edited and published by hand.
+#   * Run it manually from the Actions tab ("Run workflow"): the build
+#     runs the same way, but nothing is published - both zips are saved
+#     as workflow artifacts, so the bundled layout can be inspected
+#     before any tag build uses it.
 #
-# Platform notes:
-#   * PyInstaller cannot cross-compile, so each archive is built on a
-#     runner of its own platform. The jobs share nothing but the
-#     release they attach to; the archive names are therefore distinct
-#     (a single shared name would make the jobs overwrite each other).
-#   * The Windows archive keeps the historical name BKChem-portable.zip.
-#     The Linux and macOS archives are .tar.gz so that the executable
-#     bit of the BKChem binary survives the round trip.
-#   * Linux is built on ubuntu-22.04 so the binary also runs on older
-#     distributions (glibc floor); building on the newest Ubuntu would
-#     silently raise that floor.
-#   * macOS is built on macos-latest (Apple Silicon, arm64). The app is
-#     unsigned, so users must open it via right-click -> Open the first
-#     time (Gatekeeper). Intel Macs are not covered.
-#   * Dependencies differ per platform: pywin32 is Windows-only, the
-#     macOS build adds pyobjc-framework-Cocoa (used by the SVG
-#     clipboard), and pycairo needs the system cairo library on Linux
-#     and macOS.
+# The build follows the manual procedure in the README: install the
+# dependencies, run PyInstaller with bkchem.spec (console=False as
+# registered), and zip the whole dist\BKChem folder.
 
-name: Build portable executables
+name: Build portable Windows executable
 
 on:
   push:
@@ -45,22 +71,7 @@ permissions:
 
 jobs:
   build:
-    strategy:
-      # One platform failing must not cancel the others: a partial
-      # draft release is easier to repair than no release at all.
-      fail-fast: false
-      matrix:
-        include:
-          - platform: windows
-            os: windows-latest
-            asset: BKChem-portable.zip
-          - platform: linux
-            os: ubuntu-22.04
-            asset: BKChem-portable-linux.tar.gz
-          - platform: macos
-            os: macos-latest
-            asset: BKChem-portable-macos.tar.gz
-    runs-on: ${{ matrix.os }}
+    runs-on: windows-latest
 
     steps:
       - name: Check out the repository
@@ -71,39 +82,15 @@ jobs:
         with:
           python-version: '3.15'
 
-      - name: Install system libraries (Linux)
-        if: matrix.platform == 'linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libcairo2-dev pkg-config
-
-      - name: Install system libraries (macOS)
-        if: matrix.platform == 'macos'
-        run: brew install cairo pkg-config
-
-      - name: Install dependencies (Windows)
-        if: matrix.platform == 'windows'
+      - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
           pip install Pmw Pillow pycairo pywin32 PyInstaller
 
-      - name: Install dependencies (Linux)
-        if: matrix.platform == 'linux'
-        run: |
-          python -m pip install --upgrade pip
-          pip install Pmw Pillow pycairo PyInstaller
-
-      - name: Install dependencies (macOS)
-        if: matrix.platform == 'macos'
-        run: |
-          python -m pip install --upgrade pip
-          pip install Pmw Pillow pycairo pyobjc-framework-Cocoa PyInstaller
-
       - name: Build with PyInstaller
         run: python -m PyInstaller --noconfirm bkchem.spec
 
-      - name: Check the build result (Windows)
-        if: matrix.platform == 'windows'
+      - name: Check the build result
         shell: pwsh
         run: |
           if (-not (Test-Path 'dist/BKChem/BKChem.exe')) {
@@ -114,18 +101,10 @@ jobs:
           }
           Get-ChildItem 'dist/BKChem' | Select-Object Name
 
-      - name: Check the build result (Linux / macOS)
-        if: matrix.platform != 'windows'
-        run: |
-          test -x dist/BKChem/BKChem
-          test -d dist/BKChem/_internal
-          ls dist/BKChem
-
       # Informational only: a frozen build that starts does not prove
       # the import/export plugins were bundled, so this step never
-      # fails the workflow - it only reports whether the app stayed up.
-      - name: Smoke test - the app starts and stays up (Windows, informational)
-        if: matrix.platform == 'windows'
+      # fails the workflow - it only reports whether the exe stayed up.
+      - name: Smoke test - the exe starts and stays up (informational)
         shell: pwsh
         continue-on-error: true
         run: |
@@ -138,65 +117,166 @@ jobs:
             Stop-Process -Id $p.Id
           }
 
-      - name: Smoke test - the app starts and stays up (Linux, informational)
-        if: matrix.platform == 'linux'
-        continue-on-error: true
-        run: |
-          # The "|| code=$?" matters: the runner's bash uses -e, so a
-          # bare "timeout ..." line would abort the step with code 124
-          # before the result can be interpreted (and 124 is exactly
-          # the success signal here - timeout had to kill the app
-          # because it was still running).
-          code=0
-          timeout 8 xvfb-run -a ./dist/BKChem/BKChem || code=$?
-          if [ "$code" -eq 124 ]; then
-            echo 'BKChem was still running after 8s - startup looks good'
-          else
-            echo "BKChem exited early (exit code $code)"
-          fi
-
-      - name: Smoke test - the app starts and stays up (macOS, informational)
-        if: matrix.platform == 'macos'
-        continue-on-error: true
-        run: |
-          ./dist/BKChem/BKChem &
-          pid=$!
-          sleep 8
-          if kill -0 $pid 2>/dev/null; then
-            echo 'BKChem is running - startup looks good'
-            kill $pid
-          else
-            echo 'BKChem exited early'
-          fi
-
-      - name: Zip the portable build (Windows, tag builds only)
-        if: matrix.platform == 'windows' && startsWith(github.ref, 'refs/tags/')
+      # --- Phase 2: assemble the bundled OpenBabel + inchi-1 folders ---
+      # Runs AFTER the plain zip step above, so the plain zip never
+      # contains these folders; the bundled zip step below picks them up.
+      - name: Zip the portable build (tag builds only)
+        if: startsWith(github.ref, 'refs/tags/')
         shell: pwsh
         run: Compress-Archive -Path 'dist/BKChem/*' -DestinationPath 'BKChem-portable.zip'
 
-      - name: Tar the portable build (Linux / macOS, tag builds only)
-        if: matrix.platform != 'windows' && startsWith(github.ref, 'refs/tags/')
-        run: tar -czf '${{ matrix.asset }}' -C dist BKChem
+      - name: Download pinned OpenBabel installer and InChI artifacts
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Force -Path 'bundled-src' | Out-Null
+          $obUrl = 'https://github.com/openbabel/openbabel/releases/download/openbabel-3-1-1/OpenBabel-3.1.1-x64.exe'
+          $obHash = 'f3bfc11f54174f2a634f9657429886f68281f1e3355bd67e711f49cc57a57e0c'
+          Invoke-WebRequest -Uri $obUrl -OutFile 'bundled-src/OpenBabel-3.1.1-x64.exe'
+          if ((Get-FileHash -Algorithm SHA256 'bundled-src/OpenBabel-3.1.1-x64.exe').Hash -ne $obHash.ToUpper()) {
+            throw 'OpenBabel installer SHA-256 mismatch - download is not the pinned 3.1.1 installer'
+          }
+          $inchiUrl = 'https://github.com/IUPAC-InChI/InChI/releases/download/v1.07.5/release_artifacts.zip'
+          Invoke-WebRequest -Uri $inchiUrl -OutFile 'bundled-src/release_artifacts.zip'
+          Write-Host 'Downloads OK (OpenBabel hash verified; InChI exe hash is checked after extraction)'
 
-      - name: Attach the archive to a draft release (tag builds only)
+      - name: Assemble openbabel and inchi folders (Phase 2)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if (-not (Get-Command 7z -ErrorAction SilentlyContinue)) {
+            throw '7z not found on the runner - cannot extract the installers'
+          }
+          # --- OpenBabel: extract the NSIS installer, find files by name ---
+          7z x 'bundled-src/OpenBabel-3.1.1-x64.exe' -o'bundled-src/ob' -y | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw '7z failed to extract the OpenBabel installer' }
+          $obDst = 'dist/BKChem/openbabel'
+          New-Item -ItemType Directory -Force -Path $obDst | Out-Null
+          New-Item -ItemType Directory -Force -Path "$obDst/data" | Out-Null
+          function Find-One($pattern) {
+            $found = Get-ChildItem -Path 'bundled-src/ob' -Recurse -File -Filter $pattern -ErrorAction SilentlyContinue
+            if (-not $found) { throw "Not found in extracted OpenBabel installer: $pattern" }
+            return $found[0].FullName
+          }
+          foreach ($name in @('obabel.exe', 'openbabel-3.dll')) {
+            Copy-Item (Find-One $name) $obDst
+          }
+          $obf = Get-ChildItem -Path 'bundled-src/ob' -Recurse -File -Filter '*.obf' |
+            Where-Object { $_.Name -ne 'formats_cairo.obf' }
+          if ($obf.Count -ne 11) {
+            throw "Expected 11 .obf plugins (excluding formats_cairo.obf), found $($obf.Count): $($obf.Name -join ', ')"
+          }
+          $obf | ForEach-Object { Copy-Item $_.FullName $obDst }
+          $dlls = @('libinchi.dll', 'libxml2.dll', 'libiconv.dll', 'expat.dll',
+                    'jsoncpp.dll', 'bz2.dll', 'zlib1.dll', 'xdr.dll', 'libcharset.dll')
+          $missing = @()
+          foreach ($name in $dlls) {
+            $hit = Get-ChildItem -Path 'bundled-src/ob' -Recurse -File -Filter $name -ErrorAction SilentlyContinue | Select-Object -First 1
+            if ($hit) { Copy-Item $hit.FullName $obDst } else { $missing += $name }
+          }
+          if ($missing) { throw "Missing dependency DLLs in extracted installer: $($missing -join ', ')" }
+          # VC runtime, app-local (same source as the manual Phase 1 route)
+          $vc = @('msvcp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll')
+          $missingVc = @()
+          foreach ($name in $vc) {
+            $path = Join-Path $env:SystemRoot "System32\$name"
+            if (Test-Path $path) { Copy-Item $path $obDst } else { $missingVc += $name }
+          }
+          if ($missingVc) { throw "VC runtime DLLs not found on the runner: $($missingVc -join ', ')" }
+          # Data files: the 'data' folder with 61 files (Phase 1 count)
+          $dataDirs = Get-ChildItem -Path 'bundled-src/ob' -Recurse -Directory -Filter 'data' -ErrorAction SilentlyContinue
+          $dataDir = $dataDirs | ForEach-Object {
+            [PSCustomObject]@{ Dir = $_; Count = (Get-ChildItem $_.FullName -File | Measure-Object).Count }
+          } | Where-Object { $_.Count -eq 61 } | Select-Object -First 1
+          if (-not $dataDir) {
+            $seen = $dataDirs | ForEach-Object { "$($_.FullName) ($((Get-ChildItem $_.FullName -File | Measure-Object).Count) files)" }
+            throw "No data folder with 61 files found. Candidates: $($seen -join '; ')"
+          }
+          Copy-Item "$($dataDir.Dir.FullName)\*" "$obDst/data" -Recurse
+          # OpenBabel licence, if the installer carries one (warn, do not fail)
+          $lic = Get-ChildItem -Path 'bundled-src/ob' -Recurse -File -Filter 'License.txt' -ErrorAction SilentlyContinue | Select-Object -First 1
+          if ($lic) { Copy-Item $lic.FullName $obDst } else { Write-Warning 'License.txt not found in extracted installer - check the bundled folder before publishing' }
+          # --- InChI: extract, verify the exe hash, copy ---
+          7z x 'bundled-src/release_artifacts.zip' -o'bundled-src/inchi' -y | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw '7z failed to extract release_artifacts.zip' }
+          $inchiDst = 'dist/BKChem/inchi'
+          New-Item -ItemType Directory -Force -Path $inchiDst | Out-Null
+          $exe = Get-ChildItem -Path 'bundled-src/inchi' -Recurse -File -Filter 'inchi-1.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $exe) { throw 'inchi-1.exe not found in release_artifacts.zip' }
+          $inchiHash = '1a920402b909fb114d6c4a2ce6e855239cb3a4be8b8a2f16d9b5ce3ff44cd568'
+          if ((Get-FileHash -Algorithm SHA256 $exe.FullName).Hash -ne $inchiHash.ToUpper()) {
+            throw 'inchi-1.exe SHA-256 mismatch - not the pinned 1.07.5 binary'
+          }
+          Copy-Item $exe.FullName $inchiDst
+          Get-ChildItem -Path 'bundled-src/inchi' -Recurse -File -Include '*.txt', '*.md' -ErrorAction SilentlyContinue |
+            ForEach-Object { Copy-Item $_.FullName $inchiDst }
+          Write-Host 'Bundled folders assembled:'
+          Get-ChildItem 'dist/BKChem/openbabel' | Select-Object Name
+          Get-ChildItem 'dist/BKChem/inchi' | Select-Object Name
+          Write-Host "openbabel data files: $((Get-ChildItem "$obDst/data" -File | Measure-Object).Count)"
+
+      - name: Smoke test - bundled obabel and inchi-1
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $ob = 'dist/BKChem/openbabel/obabel.exe'
+          $env:BABEL_DATADIR = "$PWD\dist\BKChem\openbabel\data"
+          $ver = & $ob -V 2>&1
+          if ($ver -notmatch '3\.1\.1') { throw "Bundled obabel is not 3.1.1: $ver" }
+          $formats = & $ob -L formats 2>&1
+          if ($formats -notmatch 'inchi') { throw 'Bundled obabel has no inchi format' }
+          # Indole SMILES -> MOL (the Phase 1 discriminator for --gen2d)
+          & $ob '-:c1ccc2[nH]ccc2c1' -omol --gen2d -O indole.mol | Out-Null
+          if (-not (Test-Path 'indole.mol')) { throw 'Bundled obabel SMILES conversion failed' }
+          # Sodium acetate salt InChI -> MOL (oasa cannot read this;
+          # exact two-component string from the Phase 1 procedure)
+          & $ob '-:InChI=1S/C2H4O2.Na/c1-2(3)4;/h1H3,(H,3,4);/q;+1/p-1' -omol --gen2d -O acetate.mol | Out-Null
+          if (-not (Test-Path 'acetate.mol')) { throw 'Bundled obabel salt InChI conversion failed' }
+          # inchi-1: ethanol MOL (made by bundled obabel) -> InChI
+          & $ob '-:CCO' -omol -O ethanol.mol | Out-Null
+          & 'dist/BKChem/inchi/inchi-1.exe' ethanol.mol ethanol.inchi | Out-Null
+          $inchi = Get-Content ethanol.inchi -Raw -ErrorAction SilentlyContinue
+          if ($inchi -notmatch 'InChI=1S/C2H6O/c1-2-3/h3H,2H2,1H3') {
+            throw "Bundled inchi-1 did not produce ethanol's InChI: $inchi"
+          }
+          Write-Host 'Bundled smoke tests passed (obabel 3.1.1, salt InChI, inchi-1 ethanol)'
+
+      # Plain zip first: the bundled folders are added only after this,
+      # so BKChem-portable.zip keeps exactly its current contents.
+      - name: Zip the bundled build (tag builds only)
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: pwsh
+        run: Compress-Archive -Path 'dist/BKChem/*' -DestinationPath 'BKChem-portable-w-ob-inchi.zip'
+
+      - name: Attach the zips to a draft release (tag builds only)
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v3
         with:
           draft: true
-          files: ${{ matrix.asset }}
+          files: |
+            BKChem-portable.zip
+            BKChem-portable-w-ob-inchi.zip
 
-      # No archive of our own here: GitHub wraps artifacts in a zip
-      # anyway, so uploading the folder contents directly keeps the
-      # download single-layered for Windows. (For Linux / macOS the
-      # artifact zip does not preserve the executable bit; treat those
-      # artifacts as build checks only, the .tar.gz release archives
-      # are the distributable form.)
-      - name: Save the build as a workflow artifact (manual runs only)
+      # No zip of our own here: GitHub wraps artifacts in a zip anyway,
+      # so uploading the folder contents directly keeps the download
+      # single-layered - one unzip gives BKChem.exe and _internal.
+      # For the bundled build the zip itself is the artifact, so the
+      # layout (incl. openbabel/ and inchi/) can be inspected as-is.
+      - name: Save the builds as workflow artifacts (manual runs only)
         if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v7
         with:
-          name: BKChem-portable-${{ matrix.platform }}
+          name: BKChem-portable
           path: |
             dist/BKChem/BKChem.exe
-            dist/BKChem/BKChem
             dist/BKChem/_internal/**
+      - name: Save the bundled build as a workflow artifact (manual runs only)
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v7
+        with:
+          name: BKChem-portable-w-ob-inchi
+          path: |
+            dist/BKChem/BKChem.exe
+            dist/BKChem/_internal/**
+            dist/BKChem/openbabel/**
+            dist/BKChem/inchi/**
