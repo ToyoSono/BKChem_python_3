@@ -582,10 +582,16 @@ def _read_via_openbabel( text, input_format, paper, program):
       # folder next to the program; point BABEL_DATADIR at it for
       # this call only. An installed copy has no such folder (its
       # data lives elsewhere), so the system setup is left alone.
-      data_dir = os.path.join( os.path.dirname( os.path.abspath( program)), "data")
+      program_dir = os.path.dirname( os.path.abspath( program))
+      data_dir = os.path.join( program_dir, "data")
       if os.path.isdir( data_dir):
         env = dict( os.environ)
         env["BABEL_DATADIR"] = data_dir
+        # The format plugins (.obf) of a portable copy sit next to
+        # the program; without BABEL_LIBDIR obabel only finds the
+        # plugins of an installed OpenBabel, which a machine using
+        # the bundled copy may not have.
+        env["BABEL_LIBDIR"] = program_dir
         kwargs["env"] = env
       subprocess.run( [program, "-i" + input_format, fin,
                        "-omol", "--gen2d", "-O", fout],

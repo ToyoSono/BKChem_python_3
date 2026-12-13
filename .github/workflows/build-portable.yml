@@ -221,10 +221,18 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $ob = 'dist/BKChem/openbabel/obabel.exe'
           $env:BABEL_DATADIR = "$PWD\dist\BKChem\openbabel\data"
+          # Format plugins (.obf) sit next to obabel.exe in the bundle;
+          # without BABEL_LIBDIR obabel only finds plugins of an
+          # installed OpenBabel, which a clean machine does not have.
+          $env:BABEL_LIBDIR = "$PWD\dist\BKChem\openbabel"
           $ver = & $ob -V 2>&1
           if ($ver -notmatch '3\.1\.1') { throw "Bundled obabel is not 3.1.1: $ver" }
           $formats = & $ob -L formats 2>&1
-          if ($formats -notmatch 'inchi') { throw 'Bundled obabel has no inchi format' }
+          if ($formats -notmatch 'inchi') {
+            Write-Host "obabel -L formats output was:"
+            Write-Host ($formats -join "`n")
+            throw 'Bundled obabel has no inchi format'
+          }
           # Indole SMILES -> MOL (the Phase 1 discriminator for --gen2d)
           & $ob '-:c1ccc2[nH]ccc2c1' -omol --gen2d -O indole.mol | Out-Null
           if (-not (Test-Path 'indole.mol')) { throw 'Bundled obabel SMILES conversion failed' }
