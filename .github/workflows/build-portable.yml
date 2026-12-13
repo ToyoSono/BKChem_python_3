@@ -58,7 +58,7 @@
 # dependencies, run PyInstaller with bkchem.spec (console=False as
 # registered), and zip the whole dist\BKChem folder.
 
-name: Build portable Windows executable
+name: Build portable executables
 
 on:
   push:
@@ -290,3 +290,143 @@ jobs:
             dist/BKChem/_internal/**
             dist/BKChem/openbabel/**
             dist/BKChem/inchi/**
+
+  # Linux and macOS plain builds (no OpenBabel bundling, as in the
+  # fork14/fork15 archives). They wait for the Windows job so the
+  # draft release already exists when they attach their archives;
+  # three jobs creating the draft at once could race.
+  build-linux:
+    needs: build
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+
+      - name: Set up Python 3.15
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.15'
+
+      # pycairo may build from source; xvfb is for the smoke test.
+      - name: Install system packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libcairo2-dev pkg-config xvfb
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install Pmw Pillow pycairo PyInstaller
+
+      - name: Build with PyInstaller
+        run: python -m PyInstaller --noconfirm bkchem.spec
+
+      - name: Check the build result
+        run: |
+          test -x dist/BKChem/BKChem
+          test -d dist/BKChem/_internal
+          ls dist/BKChem
+
+      # Informational only, same as the Windows job.
+      - name: Smoke test - the executable starts and stays up (informational)
+        continue-on-error: true
+        run: |
+          xvfb-run -a ./dist/BKChem/BKChem &
+          pid=$!
+          sleep 8
+          if kill -0 "$pid" 2>/dev/null; then
+            echo 'BKChem is running - startup looks good'
+            kill "$pid"
+          else
+            echo '::warning::BKChem exited early'
+          fi
+
+      - name: Tar the portable build (tag builds only)
+        if: startsWith(github.ref, 'refs/tags/')
+        run: tar -czf BKChem-portable-linux.tar.gz -C dist/BKChem .
+
+      - name: Attach the archive to a draft release (tag builds only)
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v3
+        with:
+          draft: true
+          files: BKChem-portable-linux.tar.gz
+
+      - name: Save the build as a workflow artifact (manual runs only)
+        if: github.event_name == 'workflow_dispatch'
+        run: tar -czf BKChem-portable-linux.tar.gz -C dist/BKChem .
+
+      - name: Upload the artifact (manual runs only)
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v7
+        with:
+          name: BKChem-portable-linux
+          path: BKChem-portable-linux.tar.gz
+
+  build-macos:
+    needs: build
+    runs-on: macos-latest
+
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+
+      - name: Set up Python 3.15
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.15'
+
+      # pycairo may build from source.
+      - name: Install system packages
+        run: brew install cairo pkg-config
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install Pmw Pillow pycairo PyInstaller
+
+      - name: Build with PyInstaller
+        run: python -m PyInstaller --noconfirm bkchem.spec
+
+      - name: Check the build result
+        run: |
+          test -x dist/BKChem/BKChem
+          test -d dist/BKChem/_internal
+          ls dist/BKChem
+
+      # Informational only, same as the Windows job.
+      - name: Smoke test - the executable starts and stays up (informational)
+        continue-on-error: true
+        run: |
+          ./dist/BKChem/BKChem &
+          pid=$!
+          sleep 8
+          if kill -0 "$pid" 2>/dev/null; then
+            echo 'BKChem is running - startup looks good'
+            kill "$pid"
+          else
+            echo '::warning::BKChem exited early'
+          fi
+
+      - name: Tar the portable build (tag builds only)
+        if: startsWith(github.ref, 'refs/tags/')
+        run: tar -czf BKChem-portable-macos.tar.gz -C dist/BKChem .
+
+      - name: Attach the archive to a draft release (tag builds only)
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v3
+        with:
+          draft: true
+          files: BKChem-portable-macos.tar.gz
+
+      - name: Save the build as a workflow artifact (manual runs only)
+        if: github.event_name == 'workflow_dispatch'
+        run: tar -czf BKChem-portable-macos.tar.gz -C dist/BKChem .
+
+      - name: Upload the artifact (manual runs only)
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v7
+        with:
+          name: BKChem-portable-macos
+          path: BKChem-portable-macos.tar.gz
