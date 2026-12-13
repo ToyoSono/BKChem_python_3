@@ -226,9 +226,11 @@ jobs:
           # installed OpenBabel, which a clean machine does not have.
           $env:BABEL_LIBDIR = "$PWD\dist\BKChem\openbabel"
           $ver = & $ob -V 2>&1
-          if ($ver -notmatch '3\.1\.1') { throw "Bundled obabel is not 3.1.1: $ver" }
+          if (($ver -join ' ') -notmatch '3\.1\.1') { throw "Bundled obabel is not 3.1.1: $ver" }
           $formats = & $ob -L formats 2>&1
-          if ($formats -notmatch 'inchi') {
+          # NB: -match on an array filters it, so join to one string
+          # first; anchor to the format code so 'rinchi' cannot pass.
+          if (($formats -join "`n") -notmatch '(?m)^inchi --') {
             Write-Host "obabel -L formats output was:"
             Write-Host ($formats -join "`n")
             throw 'Bundled obabel has no inchi format'
