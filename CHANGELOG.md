@@ -4,6 +4,12 @@ Changes made in **ToyoSono's fork** after forking [vijaymasand/BKChem_python_3](
 
 日本語版は [CHANGELOG_JP.md](CHANGELOG_JP.md) を見てください。
 
+## Fork release 17 — 2026-12-17
+
+### Fixed
+
+- **Command-line arguments work again**: launching with a file name (e.g. `BKChem.exe file.cdml`, or double-clicking an associated file) opened an empty paper instead of the file, and `-v` / `-h` did nothing, because argument handling lived only in the `__main__` branch that the real launch paths never take. File arguments (several files open as several tabs), `-v`, `-h`, `-H` and `-b` are now handled on import as well. Verified on Windows. (`bkchem/bkchem.py`)
+
 ## Fork release 16 — 2026-12-14
 
 ### Added
