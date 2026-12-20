@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: BKChem introduction page / 紹介ページ
+    url: https://toyosono.github.io/BKChem_python_3/
+    about: Downloads and overview before filing an issue. / Issue を立てる前に、ダウンロードと概要はこちら。

@@ -1,0 +1,21 @@
+name: Feature request / 機能要望
+description: Suggest an improvement (English or Japanese) / 改善の提案（日本語・英語どちらでも可）
+title: "[Feature] "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem would this solve? / どんな問題が解決しますか
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed change / 提案内容
+      description: How you imagine it working. Screenshots or examples from other editors help. / 動作のイメージ。他のエディタの例やスクリーンショットがあると助かります。
+  - type: input
+    id: version
+    attributes:
+      label: BKChem version and OS / バージョンと OS
+      placeholder: v0.14.0-pre2-fork17, Windows 11

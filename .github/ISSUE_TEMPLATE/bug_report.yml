@@ -1,0 +1,50 @@
+name: Bug report / バグ報告
+description: Report a problem with BKChem (English or Japanese) / BKChem の問題を報告します（日本語・英語どちらでも可）
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! Japanese and English are both welcome.
+        報告ありがとうございます。日本語でも英語でも構いません。
+  - type: input
+    id: version
+    attributes:
+      label: BKChem version / バージョン
+      description: e.g. v0.14.0-pre2-fork17 (portable Windows / Linux / macOS, or source)
+      placeholder: v0.14.0-pre2-fork17, Windows portable
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: OS
+      placeholder: Windows 11 / Ubuntu 24.04 / macOS 14
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened? / 何が起きましたか
+      description: What you did, step by step, and what you expected instead. / 操作手順と、期待した結果を書いてください。
+    validations:
+      required: true
+  - type: textarea
+    id: error
+    attributes:
+      label: Error message / エラーメッセージ
+      description: Paste the full traceback if one appeared. / トレースバックが出た場合は全文を貼ってください。
+      render: text
+  - type: textarea
+    id: file
+    attributes:
+      label: Sample file / 再現ファイル
+      description: If a specific file triggers it, please attach the .cdml / .mol / .smi file (drag & drop here).
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before submitting / 送信前の確認
+      options:
+        - label: I checked this is not already reported in an existing issue. / 既存の Issue に同じ報告がないことを確認しました。
+          required: true
