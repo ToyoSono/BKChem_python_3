@@ -1,6 +1,6 @@
-from textatom import textatom
-from group import group
-from singleton_store import Store
+from bkchem.textatom import textatom
+from bkchem.group import group
+from bkchem.singleton_store import Store
 import operator
 from functools import reduce
 

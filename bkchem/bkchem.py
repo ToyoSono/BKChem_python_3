@@ -89,17 +89,17 @@ if not config.debug:
 
   # we need sets from the 2.3 version
   if not import_checker.python_version_ok:
-    print (messages.low_python_version_text % import_checker.python_version).encode('utf-8')
+    print(messages.low_python_version_text % import_checker.python_version)
     sys.exit()
 
   # can't do without Pmw
   if not import_checker.Pmw_available:
-    print(messages.no_pmw_text.encode( 'utf-8'))
+    print(messages.no_pmw_text)
     sys.exit()
 
   # oasa is the core now, we need it
   if not import_checker.oasa_available:
-    print(messages.no_oasa_text.encode( 'utf-8'))
+    print(messages.no_oasa_text)
     sys.exit()
 
   
@@ -114,10 +114,8 @@ myapp.withdraw()
 if __name__ == '__main__':
 
   from . import messages
-  enc = sys.getfilesystemencoding()
-  if not enc:
-    enc = sys.getdefaultencoding()
-  opts = [str(i, encoding=enc) for i in sys.argv[1:]]
+  # sys.argv entries are already str in Python 3
+  opts = list(sys.argv[1:])
 
   if "-v" in opts or "--version" in opts:
     print("BKChem", config.current_BKChem_version)
@@ -202,9 +200,32 @@ if __name__ == '__main__':
 
 # the module was imported from outside
 else:
+  # The launchers (start_bkchem.py, run_bkchem.py and the frozen
+  # executable) import this module, so command line options and file
+  # names have to be handled here as well as in the __main__ branch
+  # above; otherwise e.g. "BKChem.exe file.cdml" opens an empty paper.
+  from . import messages
+  opts = list(sys.argv[1:])
+  if "-v" in opts or "--version" in opts:
+    print("BKChem", config.current_BKChem_version)
+    sys.exit()
+  if "-h" in opts or "--help" in opts:
+    print(messages.usage_text)
+    sys.exit()
+  if "-H" in opts:
+    i = opts.index("-H")
+    del opts[i]
+    if len(opts) > i:
+      os_support.set_bkchem_private_dir(opts[i])
+      del opts[i]
+  if "-b" in opts:
+    myapp.initialize_batch()
+    myapp.process_batch(opts)
+    sys.exit()
   # application initialization
   myapp.initialize()
-  # start the application
+  # start the application (shown before loading, so that a dialog
+  # during loading, e.g. about differing standard values, is visible)
   g = Store.pm.get_preference( 'geometry')
   if g:
     geometry = g
@@ -213,4 +234,11 @@ else:
   myapp.geometry(geometry)
   myapp.update_idletasks()
   myapp.deiconify()
+  for i in range(len(opts)):
+    if i > 0:
+      myapp.add_new_paper()
+    if os.path.isfile(opts[i]):
+      myapp.load_CDML(file=opts[i], replace=1)
+    else:
+      myapp.set_file_name(opts[i], check_ext=1)
   

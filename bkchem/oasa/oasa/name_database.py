@@ -17,6 +17,10 @@
 
 #--------------------------------------------------------------------------
 
+# NOTE (ToyoSono fork): this module is part of the bundled oasa
+# library but is not used by the BKChem application itself. It is
+# kept for completeness.
+
 import os, sys
 import dbm as anydbm
 from . import inchi as inchimod
@@ -50,7 +54,7 @@ def database_string_to_compound( line):
 
 def mydb_to_gdbm( infilename, outfilename):
     import gdbm
-    infile = file( infilename, "r")
+    infile = open( infilename, "r")
     base = gdbm.open( outfilename, "n")
     for line in infile:
         rec = database_string_to_compound( line)

@@ -1,10 +1,10 @@
 
-from singleton_store import Store
+from bkchem.singleton_store import Store
 import os
-import logger
+from bkchem import logger
 import time
 import tkinter.filedialog as tkFileDialog
-import dialogs
+from bkchem import dialogs
 
 
 

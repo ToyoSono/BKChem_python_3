@@ -62,7 +62,16 @@ class atom( drawable_chem_vertex, oasa.atom):
 
     # chemistry attrs
     self.show = 0
-    self.show_hydrogens = 0
+    # NB: drawable_chem_vertex.__init__ above already read show_hydrogens
+    # from the paper standard (it is in meta__used_standard_values), so do
+    # not overwrite it here: with the Preferences option "show hydrogens"
+    # checked, every newly created atom otherwise came out with the flag
+    # off - e.g. replacing a terminal C by O stayed "O" instead of "OH",
+    # and a freshly drawn heteroatom never showed its hydrogens either.
+    # Only fall back to 0 when no standard was given at all (then the
+    # flag was never set by read_standard_values).
+    if not standard:
+      self.show_hydrogens = 0
     self.multiplicity = 1
 
     if package:
@@ -147,6 +156,10 @@ class atom( drawable_chem_vertex, oasa.atom):
   # free-sites - replaces oasa.atom.free_sites
   def _set_free_sites( self, free_sites):
     self._free_sites = free_sites
+    if self.paper is None:
+      # atoms not attached to a paper (e.g. oasa-internal substructure
+      # templates) have nothing to draw marks on; just store the value
+      return
     marks = self.get_marks_by_type( "free_sites")
     if self._free_sites:
       if not marks:
@@ -265,7 +278,7 @@ class atom( drawable_chem_vertex, oasa.atom):
         # impossible value instead (e.g. an oxygen with 3 bonds, or a
         # hydrogen inside a ring)
         if occupied_valency == None:
-          occ = self.occupied_valency
+          occ = _raw_occupied_valency( self)
         else:
           occ = occupied_valency
         if not _valency_can_accommodate( elch[0], occ, self.charge + elch[1]):
@@ -279,7 +292,7 @@ class atom( drawable_chem_vertex, oasa.atom):
       form = PT.text_to_hydrogenated_atom( name)
       if form:
         # it is!
-        a = form.keys()
+        a = list( form.keys())
         a.remove( 'H')
         if occupied_valency == None:
           valency = self.occupied_valency
@@ -520,7 +533,10 @@ class atom( drawable_chem_vertex, oasa.atom):
   def update_after_valency_change( self):
     if self.free_valency <= 0:
       self.raise_valency_to_senseful_value()
-    if self.show_hydrogens:
+    if self.show_hydrogens and self.drawn:
+      # redraw only makes sense for atoms already drawn on a paper;
+      # off-paper atoms (e.g. while a plugin builds a molecule during
+      # import) have no canvas items and redraw() would fail on them
       self.redraw()
 
 
@@ -615,6 +631,16 @@ class atom( drawable_chem_vertex, oasa.atom):
     self._clean_cache()
 
 
+def _raw_occupied_valency( a):
+  """the sum of the bond orders attached to atom a, plus its explicit
+  hydrogens - the `occupied` _valency_can_accommodate expects. oasa's
+  occupied_valency property must not be passed there instead: it
+  already folds the charge correction in, so the correction would be
+  applied twice for charged atoms (an oxonium oxygen or an ammonium
+  nitrogen would be allowed one bond too many)."""
+  return sum( e.order for e, v in a.get_neighbor_edge_pairs()) + getattr( a, 'explicit_hydrogens', 0)
+
+
 def _valency_can_accommodate( symbol, occupied, charge):
   """True if some valency listed for symbol in the periodic table can
   accommodate `occupied` (the sum of bond orders attached to the atom),
@@ -623,6 +649,17 @@ def _valency_can_accommodate( symbol, occupied, charge):
   raises the usable valency by one (e.g. oxonium O+ with 3 bonds,
   ammonium N+ with 4), any other charge reduces it."""
   for v in PT.periodic_table[ symbol]['valency']:
+    if symbol == 'N' and v > 3:
+      # Nitrogen is a second-period element and cannot exceed the
+      # octet: its listed valency of 5 is only ever realised together
+      # with a +1 charge at a bond-order sum of 4 (nitro, pyridinium,
+      # ammonium, amine oxides), which the valency-3 entry plus the
+      # charge correction below already accommodates.  Judged against
+      # the 5 instead, a neutral nitrogen at a bond-order sum of 4 or
+      # 5 passes here while the atom itself (valency 3) ends up with
+      # a negative free valency - the guards would let through exactly
+      # what BKChem then warns about as "maximum valency exceeded!".
+      continue
     if not charge:
       correction = 0
     elif abs( charge) > 1:

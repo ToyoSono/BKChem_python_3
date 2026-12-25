@@ -390,10 +390,10 @@ class molecule( graph.graph):
     they will be properly localized but marked as non-aromatic"""
     erings = self.get_smallest_independent_cycles_e()
     # filter off rings without aromatic bonds
-    erings = filter( lambda x: len( [b for b in x if b.aromatic]), erings)
-    rings = map( self.edge_subgraph_to_vertex_subgraph, erings)
+    erings = list( filter( lambda x: len( [b for b in x if b.aromatic]), erings))
+    rings = list( map( self.edge_subgraph_to_vertex_subgraph, erings))
     # sort rings
-    rings.sort( lambda x,y: len(y)%2 - len(x)%2) # odd size rings first
+    rings.sort( key=lambda r: len( r) % 2, reverse=True) # odd size rings first
     last_rings = []
     while rings:
       # we have to continue with the neighbor rings of the last_ring (or the rings before)
@@ -582,13 +582,13 @@ class molecule( graph.graph):
     for v in self.vertices:
       out[v] = [i for i in self._get_atom_distance_matrix( v)]
       v.properties_['distance_matrix'] = out[v]
-    ms = out.values()
+    ms = list( out.values())
     #self.remove_all_hydrogens()
     ms.sort()
     i = 1
     ret = []
     for m in ms:
-      ret.append( out.keys()[ out.values().index( m)])
+      keys = list( out.keys()); values = list( out.values()); ret.append( keys[ values.index( m)])
       #if ret.symbol != 'H':
       #  print "%3d: " % i, ret, ret.free_valency
       i += 1
@@ -600,7 +600,7 @@ class molecule( graph.graph):
   def _read_file( self, name="/home/beda/oasa/oasa/mol.graph"):
     self.vertices = []
     self.edges = set()
-    f = file( name, 'r')
+    f = open( name, 'r')
     vs = f.readline()
     for i in vs.split(' '):
       if i != '\n':
@@ -748,7 +748,7 @@ class molecule( graph.graph):
   def _mark_matching_threads( self, v, other):
     """v is other vertex, other is the other molecule"""
     thread = 0
-    threads = v.properties_['subsearch'].keys()
+    threads = list( v.properties_['subsearch'].keys())
     while threads:
       thread = min( threads)
       threads.remove( thread)
@@ -810,7 +810,7 @@ class molecule( graph.graph):
     for i in range( max_thread +1, max_thread +number +1, 1):
       for v in my_vs + my_es + other_vs + other_es:
         v.properties_['subsearch'][ i] = v.properties_['subsearch'][thread]
-    return range( max_thread +1, max_thread +number +1, 1)
+    return list( range( max_thread +1, max_thread +number +1, 1))
 
 
 
@@ -977,9 +977,9 @@ class molecule( graph.graph):
     for v in vs:
       ret.append( str(v.properties_['distance_matrix']))
     res = "*".join( ret)
-    import sha
-    ss = sha.new()
-    ss.update( res)
+    import hashlib
+    ss = hashlib.sha1()
+    ss.update( res.encode())
     return ss.hexdigest()
 
   def create_CIP_digraph( self, center):

@@ -273,7 +273,7 @@ class BKChem( Tk):
       ( _("Chemistry"), 'separator'),
       ( _("Chemistry"), 'command', _('Generate SMILES'), None, _("Generate SMILES for the selected structure"), self.gen_smiles, 'selected_mols'),
       ( _("Chemistry"), 'command', _('Generate InChI'), None, _("Generate an InChI for the selected structure by calling the InChI program"), self.gen_inchi,
-        lambda : Store.pm.has_preference("inchi_program_path") and self.paper.selected_mols),
+        lambda : (Store.pm.has_preference("inchi_program_path") or oasa_bridge._find_bundled_inchi()) and self.paper.selected_mols),
       ( _("Chemistry"), 'separator'),
       #( _("Chemistry"), 'command', _('Set display form'), "(C-o C-d)",
       #  _("The display form is stored in the saved file and tells how the molecule should be displayed in text"),
@@ -294,6 +294,8 @@ class BKChem( Tk):
       ( _("Options"), 'command', _('Logging'), None, _("Set how messages in BKChem are displayed to you"), lambda : interactors.set_logging( self.paper, Store.logger), None),
       ( _("Options"), 'command', _('InChI program path'), None, _("To use InChI in BKChem you must first give it a path to the InChI program here"),
         interactors.ask_inchi_program_path, None),
+      ( _("Options"), 'command', _('OpenBabel program path'), None, _("If set, SMILES and InChI are read with the OpenBabel program (obabel)"),
+        interactors.ask_openbabel_program_path, None),
       ( _("Options"), 'separator'),      
       ( _("Options"), 'command', _('Preferences'), None, _("Preferences"), self.ask_preferences, None),
 
@@ -800,7 +802,8 @@ class BKChem( Tk):
       self.update_idletasks()
       result = dialog.activate()
       if result == _('Save'):
-        self.save_CDML()
+        if not self.save_CDML():
+          return 0 # save was cancelled or failed - keep the paper open
       elif result == _('Cancel'):
         return 0 # we skip away
       elif result != _('Close'):
@@ -829,8 +832,9 @@ class BKChem( Tk):
     in order to ask for the name"""
     if not name:
       if self.paper.file_name['auto']:
-        new_name = self.save_as_CDML()
-        return
+        # truthy only when the file was actually saved; None when
+        # the user cancelled the file dialog
+        return self.save_as_CDML()
       else:
         a = os.path.join( self.paper.file_name['dir'], self.paper.file_name['name'])
         return self._save_according_to_extension( a, update_default_dir=update_default_dir)
@@ -1261,7 +1265,7 @@ Enter SMILES:""")
 
     if text:
       #      try:
-      mol = oasa_bridge.read_smiles( text, self.paper)
+      mol = oasa_bridge.read_smiles( text, self.paper, openbabel_program=Store.pm.get_preference( "openbabel_program_path"))
 ##       except :
 ##      if not smiles:
 ##        tkMessageBox.showerror( _("Error processing %s") % 'SMILES',
@@ -1299,10 +1303,10 @@ Enter InChI:""")
     if text:
       if config.devel:
         # in development mode we do not want to catch the exceptions
-        mol = oasa_bridge.read_inchi( text, self.paper)
+        mol = oasa_bridge.read_inchi( text, self.paper, openbabel_program=Store.pm.get_preference( "openbabel_program_path"))
       else:
         try:
-          mol = oasa_bridge.read_inchi( text, self.paper)
+          mol = oasa_bridge.read_inchi( text, self.paper, openbabel_program=Store.pm.get_preference( "openbabel_program_path"))
         except oasa.oasa_exceptions.oasa_not_implemented_error as e:
           if not inchi:
             tkMessageBox.showerror( _("Error processing %s") % 'InChI',
